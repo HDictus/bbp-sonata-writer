@@ -1,3 +1,4 @@
+"""Methods for writing sonata files."""
 import h5py
 import numpy as np
 import json
@@ -18,6 +19,10 @@ def write_nodes(nodes_dfs, filepath):
                 values = df[col].values
                 if values.dtype == np.bool_:
                     values = values.astype('int8')
+                elif str(values.dtype) == 'category':
+                    values = values.astype(str) 
+                    subgroup.create_dataset(col, data=list(values), dtype=h5py.h5t.string_dtype())
+                    continue
                 subgroup.create_dataset(col, data=values)
 
 

@@ -173,3 +173,56 @@ def test_write_circuit(tmp_path):
     config = json.loads(config_path.read_text())
     assert config['atlas'] == '/path/to/atlas/'
     assert config['random_other'] == 'something'
+
+
+def test_write_categorical(tmp_path):
+    nodes = pd.DataFrame({
+        'model_type': 'glif_cond',
+        'region': 'VISp',
+        'banana': pd.Series(
+            ['curved', 'straight', 'yellow', 'orange', 'tasty'],
+            dtype='category'),
+        'node_ids': range(5)
+    }).set_index('node_ids')
+    write_sonata.write_nodes({'VISp_neurons': nodes}, tmp_path / 'nodes.h5')
+    (tmp_path / 'node_sets.json').write_text(json.dumps({}))
+    config = {                                                                                                                 
+        "version": 2,                                                                                                   
+        "manifest": {                                                                                                   
+        "$BASE_DIR": str(tmp_path)                                                                                              
+        },                                                                                                              
+        "node_sets_file": "$BASE_DIR/node_sets.json",                                                                   
+        "networks": {                                                                                                   
+            "nodes": [                                                                                     
+                {                                                                                                           
+                "nodes_file": "$BASE_DIR/nodes.h5",                                           
+                "populations": {                                                                                          
+                    "VISp_neurons": {
+                        'type': 'glif_cond'                                                                                                                                                                                                                                                                      
+                    }                                                                                                       
+                }                                                                       
+                }],
+            'edges': [],
+        }
+    }
+    config_path = (tmp_path / 'circuit_config.json')
+    config_path.write_text(json.dumps(config))
+    nodes['banana'] = nodes['banana'].astype(str)
+    pd.testing.assert_frame_equal(
+        bp.Circuit(config_path).nodes['VISp_neurons'].get().sort_index(axis=1),
+        nodes.sort_index(axis=1)
+    )
+
+"""
+def test_bug(tmp_path):
+    circ = bp.Circuit('/work/lnmc/visual_cortex/VISp/sonata/circuit_config.json')
+    for npop in circ.nodes.population_names:
+        df = circ.nodes[npop].get()
+        (tmp_path / npop).mkdir()
+        try:
+            write_sonata.write_circuit({npop: df}, tmp_path / npop, node_sets={})
+        except TypeError:
+            pass
+            #import pdb; pdb.set_trace()
+    return
+"""
