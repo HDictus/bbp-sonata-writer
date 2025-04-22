@@ -2,6 +2,9 @@ import sonata_writer as write_sonata
 import bluepysnap as bp
 import json
 import pandas as pd
+import h5py
+import numpy as np
+import pytest
 
 
 def test_write_nodes(tmp_path):
@@ -83,7 +86,7 @@ def test_write_edges(tmp_path):
         'banana': [1, 2, 3, 4, 5],
         'node_ids': range(5)
     }).set_index('node_ids')
-    write_sonata.write_nodes({'VISp_neurons': nodes}, tmp_path / 'nodes.h5')
+    write_sonata.write_nodes({'VISp': nodes}, tmp_path / 'nodes.h5')
     (tmp_path / 'node_sets.json').write_text(json.dumps({}))
 
     edges = pd.DataFrame({
@@ -104,7 +107,7 @@ def test_write_edges(tmp_path):
                 {                                                                                                           
                 "nodes_file": "$BASE_DIR/nodes.h5",                                           
                 "populations": {                                                                                          
-                    "VISp_neurons": {
+                    "VISp": {
                         'type': 'glif_cond'                                                                                                                                                                                                                                                                      
                     }                                                                                                       
                 }                                                                       
@@ -127,6 +130,10 @@ def test_write_edges(tmp_path):
     pd.testing.assert_frame_equal(
         loaded,
         edges.sort_index(axis=1)
+    )
+    pd.testing_assert_frame_equal(
+        epo.pathway_edges([1, 2, 3], [0, 1, 2], properties=edges.columns),
+        edges.etl.q({'@source_node': [1, 2, 3], '@target_node': [0, 1, 2]})
     )
 
 
@@ -173,6 +180,7 @@ def test_write_circuit(tmp_path):
     config = json.loads(config_path.read_text())
     assert config['atlas'] == '/path/to/atlas/'
     assert config['random_other'] == 'something'
+    assert epo.pathway_edges([1, 2, 3], [0, 1, 2])
 
 
 def test_write_categorical(tmp_path):
@@ -212,6 +220,56 @@ def test_write_categorical(tmp_path):
         bp.Circuit(config_path).nodes['VISp_neurons'].get().sort_index(axis=1),
         nodes.sort_index(axis=1)
     )
+
+# TODO: test case where not all values are represened in tgids
+def test_index_column_ranges():
+
+    edges = pd.DataFrame({
+        "@source_node": [0, 1, 2, 3],
+        "@target_node": [0, 0, 0, 0]
+    })
+    tgt_to_rng, trng_to_eid = write_sonata.write_sonata.index_column(edges['@target_node'])
+    assert (tgt_to_rng == [[0, 1]]).all()
+    assert (trng_to_eid == [[0, 4]]).all()
+    src_to_rng, srng_to_eid = write_sonata.write_sonata.index_column(edges['@source_node'])
+    assert (src_to_rng == [[0, 1], [1, 2], [2, 3], [3, 4]]).all()
+    assert (srng_to_eid == [[0, 1], [1, 2], [2, 3], [3, 4]]).all()
+
+
+def test_create_indices_empty_cell(tmp_path):
+    with h5py.File(tmp_path / 'test.h5', 'w') as hf:
+        group = hf.create_group('test')
+        with pytest.raises(AssertionError):
+            write_sonata.write_sonata.create_indices(
+                group, 
+                pd.DataFrame({
+                    '@source_node': [0, 2, 3, 2, 2, 3, 3, 4, 4],
+                    '@target_node': [0, 0, 0, 1, 1, 2, 2, 2, 2]
+                }))
+
+def test_create_indices(tmp_path):
+    with h5py.File(tmp_path / 'test.h5', 'w') as hf:
+        group = hf.create_group('test')
+        write_sonata.write_sonata.create_indices(
+            group, 
+            pd.DataFrame({
+                '@source_node': [0, 1, 2, 1, 1, 2, 2, 3, 3],
+                '@target_node': [0, 0, 0, 1, 1, 2, 2, 2, 2]
+        }))
+        assert (np.array(group['indices']['source_to_target']['range_to_edge_id']) == [
+            [0, 1], [1, 2], [3, 5], [2, 3], [5, 7], [7, 9]
+        ]).all()
+        assert (np.array(group['indices']['source_to_target']['source_to_range']) == [
+            [0, 1], [1, 3], [3, 5], [5, 6]
+        ]).all()
+        assert (np.array(group['indices']['target_to_source']['range_to_edge_id']) == [
+            [0, 3], [3, 5], [5, 9]
+        ]).all()
+        assert (np.array(group['indices']['target_to_source']['source_to_range']) == [
+            [0, 1], [1, 2], [2, 3] 
+        ]).all()
+
+
 
 """
 def test_bug(tmp_path):
