@@ -61,7 +61,7 @@ def create_indices(pop_group, ids_dataframe):
 
 def _make_one_way_indices(group, values):
     source_to_range, range_to_edge_id = index_column(values)
-    group.create_dataset('source_to_range', data=source_to_range)
+    group.create_dataset('node_id_to_ranges', data=source_to_range)
     group.create_dataset('range_to_edge_id', data=range_to_edge_id)
 
 

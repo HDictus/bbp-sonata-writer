@@ -132,8 +132,11 @@ def test_write_edges(tmp_path):
         edges.sort_index(axis=1)
     )
     pd.testing.assert_frame_equal(
-        epo.pathway_edges([1, 2, 3], [0, 1, 2], properties=edges.columns),
-        edges.etl.q({'@source_node': [1, 2, 3], '@target_node': [0, 1, 2]})
+        epo.pathway_edges([1, 2, 3], [0, 1, 2], properties=list(edges.columns)),
+        edges[np.logical_and(
+            np.isin(edges['@source_node'], [1, 2, 3]),
+            np.isin(edges['@target_node'], [0, 1, 2]))
+        ]
     )
 
 
@@ -180,7 +183,13 @@ def test_write_circuit(tmp_path):
     config = json.loads(config_path.read_text())
     assert config['atlas'] == '/path/to/atlas/'
     assert config['random_other'] == 'something'
-    assert epo.pathway_edges([1, 2, 3], [0, 1, 2])
+    pd.testing.assert_frame_equal(
+        epo.pathway_edges([1, 2, 3], [0, 1, 2], properties=list(edges.columns)),
+        edges[np.logical_and(
+            np.isin(edges['@source_node'], [1, 2, 3]), 
+            np.isin(edges['@target_node'], [0, 1, 2]))
+        ]
+    )
 
 
 def test_write_categorical(tmp_path):
@@ -248,7 +257,7 @@ def test_create_indices_empty_cell(tmp_path):
         assert (np.array(group['indices']['source_to_target']['range_to_edge_id']) == [
             [0, 1], [1, 2], [3, 5], [2, 3], [5, 7], [7, 9]
         ]).all()
-        assert (np.array(group['indices']['source_to_target']['source_to_range']) == [
+        assert (np.array(group['indices']['source_to_target']['node_id_to_ranges']) == [
             [0, 1], [-1, 0], [1, 3], [3, 5], [5, 6]
         ]).all()
 
@@ -264,13 +273,13 @@ def test_create_indices(tmp_path):
         assert (np.array(group['indices']['source_to_target']['range_to_edge_id']) == [
             [0, 1], [1, 2], [3, 5], [2, 3], [5, 7], [7, 9]
         ]).all()
-        assert (np.array(group['indices']['source_to_target']['source_to_range']) == [
+        assert (np.array(group['indices']['source_to_target']['node_id_to_ranges']) == [
             [0, 1], [1, 3], [3, 5], [5, 6]
         ]).all()
         assert (np.array(group['indices']['target_to_source']['range_to_edge_id']) == [
             [0, 3], [3, 5], [5, 9]
         ]).all()
-        assert (np.array(group['indices']['target_to_source']['source_to_range']) == [
+        assert (np.array(group['indices']['target_to_source']['node_id_to_ranges']) == [
             [0, 1], [1, 2], [2, 3] 
         ]).all()
 
