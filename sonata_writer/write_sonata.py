@@ -66,16 +66,24 @@ def _make_one_way_indices(group, values):
 
 
 def index_column(column_values):
-    if not np.all(np.isin(range(column_values.max()), column_values)):
-        raise ValueError("Some node ids are not represented in the data!")
     ranges = _get_ranges(column_values)
-    ranges_sorted = pd.DataFrame({
-        'start': ranges[:, 0],
-        'end': ranges[:, 1],
-        'node_id': column_values.iloc[ranges[:, 0]]}
-    ).sort_values('node_id')
 
-    return _get_ranges(ranges_sorted['node_id']), ranges_sorted[['start', 'end']].values
+    ranges_df = pd.DataFrame({
+          'start': ranges[:, 0],
+          'end': ranges[:, 1],
+         'node_id': column_values.iloc[ranges[:, 0]]}
+        ).sort_values('node_id')
+    node_id_to_range = _get_ranges(ranges_df['node_id'])
+    range_to_edge_id = ranges_df[['start', 'end']].values
+    num_nodes = column_values.max() + 1
+    if len(node_id_to_range) < num_nodes:
+        node_ids = np.arange(num_nodes)
+        missing = node_ids[~np.isin(node_ids, column_values)]
+        nid_to_rng_list = list(node_id_to_range)
+        for m in missing:
+            nid_to_rng_list.insert(m, [-1, 0])
+        node_id_to_range = np.array(nid_to_rng_list)
+    return node_id_to_range, range_to_edge_id
 
 
 def _get_ranges(column_values):

@@ -131,7 +131,7 @@ def test_write_edges(tmp_path):
         loaded,
         edges.sort_index(axis=1)
     )
-    pd.testing_assert_frame_equal(
+    pd.testing.assert_frame_equal(
         epo.pathway_edges([1, 2, 3], [0, 1, 2], properties=edges.columns),
         edges.etl.q({'@source_node': [1, 2, 3], '@target_node': [0, 1, 2]})
     )
@@ -239,13 +239,18 @@ def test_index_column_ranges():
 def test_create_indices_empty_cell(tmp_path):
     with h5py.File(tmp_path / 'test.h5', 'w') as hf:
         group = hf.create_group('test')
-        with pytest.raises(AssertionError):
-            write_sonata.write_sonata.create_indices(
-                group, 
-                pd.DataFrame({
-                    '@source_node': [0, 2, 3, 2, 2, 3, 3, 4, 4],
-                    '@target_node': [0, 0, 0, 1, 1, 2, 2, 2, 2]
-                }))
+        write_sonata.write_sonata.create_indices(
+            group, 
+            pd.DataFrame({
+                '@source_node': [0, 2, 3, 2, 2, 3, 3, 4, 4],
+                '@target_node': [0, 0, 0, 1, 1, 2, 2, 2, 2]
+        }))
+        assert (np.array(group['indices']['source_to_target']['range_to_edge_id']) == [
+            [0, 1], [1, 2], [3, 5], [2, 3], [5, 7], [7, 9]
+        ]).all()
+        assert (np.array(group['indices']['source_to_target']['source_to_range']) == [
+            [0, 1], [-1, 0], [1, 3], [3, 5], [5, 6]
+        ]).all()
 
 def test_create_indices(tmp_path):
     with h5py.File(tmp_path / 'test.h5', 'w') as hf:
