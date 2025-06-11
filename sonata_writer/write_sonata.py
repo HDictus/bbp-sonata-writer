@@ -88,7 +88,7 @@ def index_column(column_values):
 
 def _get_ranges(column_values):
     starts = np.nonzero(
-        column_values != column_values.shift()
+        (column_values != column_values.shift()).values
     )[0]
     return np.transpose([starts, list(starts[1:]) + [len(column_values)]]) 
 
