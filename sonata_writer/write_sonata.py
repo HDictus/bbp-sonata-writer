@@ -9,6 +9,7 @@ def write_nodes(nodes_dfs, filepath):
     with h5py.File(filepath, 'w') as upper:
         hfile = upper.create_group('nodes')
         for popname, df in nodes_dfs.items():
+            df = df.sort_index()
             pop_group = hfile.create_group(popname)
             pop_group.create_dataset('node_id', data=df.index.values)
             zero = np.zeros(len(df))
@@ -26,7 +27,7 @@ def write_nodes(nodes_dfs, filepath):
                     continue
                 subgroup.create_dataset(col, data=values)
 
-
+# TODO: clearer error message when you accidentally pass a df instead of a dict
 def write_edges(edges_dfs, filepath):
     with h5py.File(filepath, 'w') as upper:
         hfile = upper.create_group('edges')
