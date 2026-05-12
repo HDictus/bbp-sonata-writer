@@ -4,7 +4,7 @@ import numpy as np
 import json
 import pandas as pd
 
-
+# TODO: LEADS TO BUGS WHEN NODES NOT SORTED! FIX!!! (or wait, did I just have an old version installed?)
 def write_nodes(nodes_dfs, filepath):
     with h5py.File(filepath, 'w') as upper:
         hfile = upper.create_group('nodes')
